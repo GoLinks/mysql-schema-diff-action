@@ -38,25 +38,44 @@ runs:
   steps:
     - name: MySQL Diff
       shell: bash
+      env:
+        USER1: ${{ inputs.username1 }}
+        HOST1: ${{ inputs.hostname1 }}
+        PWD1: ${{ inputs.password1 }}
+        DB1: ${{ inputs.database1 }}
+        USER2: ${{ inputs.username2 }}
+        HOST2: ${{ inputs.hostname2 }}
+        PWD2: ${{ inputs.password2 }}
+        DB2: ${{ inputs.database2 }}
       run: |
-        user1=${{ inputs.username1 }};
-        host1=${{ inputs.hostname1 }};
-        pwd1=${{ inputs.password1 }};
-        db1=${{ inputs.database1 }};
+        # Line breaks would start new option lines in the generated client config,
+        # and a leading dash would make the database name a mysqldump option.
+        for value in "$USER1" "$HOST1" "$PWD1" "$DB1" "$USER2" "$HOST2" "$PWD2" "$DB2"; do
+            case "$value" in
+                *$'\n'* | *$'\r'*)
+                    echo >&2 "Connection inputs must not contain line breaks"
+                    exit 1
+                    ;;
+            esac
+        done
+        for value in "$DB1" "$DB2"; do
+            case "$value" in
+                -*)
+                    echo >&2 "Database names must not start with '-'"
+                    exit 1
+                    ;;
+            esac
+        done
         echo "Connecting to DB1"
-        mysqldump --defaults-extra-file=<(printf '[client]\nuser = %s\npassword = %s\nhost = %s' $user1 $pwd1 $host1) -d --skip-add-drop-table --skip-add-drop-database $db1 | sed -e 's/AUTO_INCREMENT=[[:digit:]]* //' | sed -e 's/Host: .*  //' | sed -e 's/-- Dump completed on .*//' > db1.sql
+        mysqldump --defaults-extra-file=<(printf '[client]\nuser = %s\npassword = %s\nhost = %s\n' "$USER1" "$PWD1" "$HOST1") -d --skip-add-drop-table --skip-add-drop-database "$DB1" | sed -e 's/AUTO_INCREMENT=[[:digit:]]* //' | sed -e 's/Host: .*  //' | sed -e 's/-- Dump completed on .*//' > db1.sql
         if [[ $? -ne 0 ]]; then
             echo >&2 "SQL error"
             exit 1
         fi
         echo "db1.sql created"
         # Use details to connect to dev and mysqldump the tables without data
-        user2=${{ inputs.username2 }}
-        host2=${{ inputs.hostname2 }}
-        pwd2=${{ inputs.password2 }}
-        db2=${{ inputs.database2 }}
         echo "Connecting to DB2"
-        mysqldump --defaults-extra-file=<(printf '[client]\nuser = %s\npassword = %s\nhost = %s' $user2 $pwd2 $host2) -d --skip-add-drop-table --skip-add-drop-database $db2 | sed -e 's/AUTO_INCREMENT=[[:digit:]]* //' | sed -e 's/Host: .*  //' | sed -e 's/-- Dump completed on .*//' > db2.sql
+        mysqldump --defaults-extra-file=<(printf '[client]\nuser = %s\npassword = %s\nhost = %s\n' "$USER2" "$PWD2" "$HOST2") -d --skip-add-drop-table --skip-add-drop-database "$DB2" | sed -e 's/AUTO_INCREMENT=[[:digit:]]* //' | sed -e 's/Host: .*  //' | sed -e 's/-- Dump completed on .*//' > db2.sql
         if [[ $? -ne 0 ]]; then
             echo >&2 "SQL error"
             exit 1
@@ -64,5 +83,3 @@ runs:
         echo "Checking for differences"
         diff db1.sql db2.sql
         echo "Completed"
-
-  
