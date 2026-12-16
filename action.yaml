@@ -33,18 +33,29 @@ inputs:
   database2:
     description: 'The database name of the first mysql connection'
     required: true
+  ssl-ca:
+    description: 'Path to a PEM file with the CA certificate(s) that signed both database servers'' certificates'
+    required: true
 runs:
   using: "composite"
   steps:
     - name: MySQL Diff
       shell: bash
       run: |
+        set -o pipefail
+        ssl_ca="${{ inputs.ssl-ca }}"
+        if [[ -z "$ssl_ca" || ! -r "$ssl_ca" ]]; then
+            echo >&2 "ssl-ca must be the path to a readable CA certificate file"
+            exit 1
+        fi
+        # Refuse cleartext, unverified certificates, and TLS older than 1.2 before any password is sent.
+        tls_opts=(--ssl-mode=VERIFY_IDENTITY "--ssl-ca=$ssl_ca" --tls-version=TLSv1.2,TLSv1.3)
         user1=${{ inputs.username1 }};
         host1=${{ inputs.hostname1 }};
         pwd1=${{ inputs.password1 }};
         db1=${{ inputs.database1 }};
         echo "Connecting to DB1"
-        mysqldump --defaults-extra-file=<(printf '[client]\nuser = %s\npassword = %s\nhost = %s' $user1 $pwd1 $host1) -d --skip-add-drop-table --skip-add-drop-database $db1 | sed -e 's/AUTO_INCREMENT=[[:digit:]]* //' | sed -e 's/Host: .*  //' | sed -e 's/-- Dump completed on .*//' > db1.sql
+        mysqldump --defaults-extra-file=<(printf '[client]\nuser = %s\npassword = %s\nhost = %s' $user1 $pwd1 $host1) "${tls_opts[@]}" -d --skip-add-drop-table --skip-add-drop-database $db1 | sed -e 's/AUTO_INCREMENT=[[:digit:]]* //' | sed -e 's/Host: .*  //' | sed -e 's/-- Dump completed on .*//' > db1.sql
         if [[ $? -ne 0 ]]; then
             echo >&2 "SQL error"
             exit 1
@@ -56,7 +67,7 @@ runs:
         pwd2=${{ inputs.password2 }}
         db2=${{ inputs.database2 }}
         echo "Connecting to DB2"
-        mysqldump --defaults-extra-file=<(printf '[client]\nuser = %s\npassword = %s\nhost = %s' $user2 $pwd2 $host2) -d --skip-add-drop-table --skip-add-drop-database $db2 | sed -e 's/AUTO_INCREMENT=[[:digit:]]* //' | sed -e 's/Host: .*  //' | sed -e 's/-- Dump completed on .*//' > db2.sql
+        mysqldump --defaults-extra-file=<(printf '[client]\nuser = %s\npassword = %s\nhost = %s' $user2 $pwd2 $host2) "${tls_opts[@]}" -d --skip-add-drop-table --skip-add-drop-database $db2 | sed -e 's/AUTO_INCREMENT=[[:digit:]]* //' | sed -e 's/Host: .*  //' | sed -e 's/-- Dump completed on .*//' > db2.sql
         if [[ $? -ne 0 ]]; then
             echo >&2 "SQL error"
             exit 1
