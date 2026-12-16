@@ -14,3 +14,6 @@ inputs:
   password2
   database2
 ```
+
+Database names may contain only letters, digits, `_`, `$` and `-`, and must not start with `-`.
+Usernames, passwords and hostnames must not contain line breaks.
