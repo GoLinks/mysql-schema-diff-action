@@ -25,14 +25,10 @@ jobs:
       # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
       - uses: actions/checkout@v2
       
-      - name: Install MySQL 5.7
+      - name: Install MySQL client
         shell: bash
         run: |
           brew install mysql
-          brew install mysql@5.7
-          brew unlink mysql && brew link mysql@5.7
-          echo 'export PATH="/usr/local/opt/mysql@5.7/bin:$PATH"' >> /Users/runner/.bash_profile
-          bash
           mysql --version
           mysqldump --version
       - name: Write database CA certificate
