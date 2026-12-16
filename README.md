@@ -13,4 +13,9 @@ inputs:
   username2
   password2
   database2
+  ssl-ca
 ```
+
+`ssl-ca` is the path to a PEM file holding the CA certificate(s) that signed both database servers' certificates.
+Both connections require TLS 1.2 or newer and verify the server certificate against that CA and the hostname,
+so the hostnames must match the names in the server certificates.
